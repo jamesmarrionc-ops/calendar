@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Calendar</title>
+    <style>
+        /* 1. NATIVE iOS UI SETTINGS (DARK MODE DEFAULT) */
+        :root {
+            --ios-bg: #000000;
+            --ios-card: #1C1C1E;
+            --ios-red: #FF453A;
+            --ios-text: #FFFFFF;
+            --ios-gray: #8E8E93;
+            --ios-separator: #38383A;
+        }
+
+        /* LIGHT MODE OVERRIDE */
+        [data-theme="light"] {
+            --ios-bg: #FFFFFF;
+            --ios-card: #F2F2F7; 
+            --ios-red: #FF3B30; 
+            --ios-text: #000000;
+            --ios-gray: #8E8E93;
+            --ios-separator: #C6C6C8;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--ios-bg);
+            color: var(--ios-text);
+            /* Forces native Apple font */
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            /* Prevents native pull-to-refresh */
+            overscroll-behavior-y: none; 
+            /* Prevents text highlighting */
+            -webkit-user-select: none;
+            user-select: none;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        /* 2. FAKE STATUS BAR */
+        .status-bar {
+            display: flex;
+            justify-content: space-between;
+            padding: 14px 24px;
+            font-size: 15px;
+            font-weight: 600;
+            letter-spacing: -0.2px;
+        }
+
+        /* 3. CALENDAR HEADER */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 20px;
+        }
+        
+        .month-title {
+            font-size: 34px;
+            font-weight: 700;
+            color: var(--ios-red);
+            letter-spacing: -0.5px;
+        }
+
+        /* THE + BUTTON */
+        .add-btn {
+            font-size: 32px;
+            color: var(--ios-red);
+            font-weight: 400;
+            cursor: pointer;
+            /* Blocks iOS native hold menus */
+            -webkit-touch-callout: none;
+            touch-action: manipulation;
+            padding: 0 10px; /* Larger tap target */
+        }
+
+        /* 4. CALENDAR GRID SKELETON */
+        .weekdays {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            text-align: center;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--ios-gray);
+            padding: 10px 0;
+            border-bottom: 0.5px solid var(--ios-separator);
+        }
+
+        .days-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            text-align: center;
+            font-size: 20px;
+            padding-top: 10px;
+        }
+
+        .day {
+            padding: 15px 0;
+            cursor: pointer;
+            position: relative;
+        }
+
+        .day.selected {
+            background-color: var(--ios-red);
+            color: #FFFFFF;
+            border-radius: 50%;
+            width: 34px;
+            height: 34px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto;
+        }
+
+        /* 5. SECRET MENU OVERLAY */
+        #secret-menu {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.95);
+            z-index: 999;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .secret-btn {
+            background: var(--ios-card);
+            color: var(--ios-text);
+            padding: 15px 30px;
+            margin: 10px;
+            border-radius: 12px;
+            font-size: 18px;
+            font-weight: 500;
+            border: 1px solid var(--ios-separator);
+            width: 70%;
+            text-align: center;
+            cursor: pointer;
+        }
+
+        .secret-btn:active {
+            opacity: 0.7;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="status-bar">
+        <div id="fake-time">9:41</div>
+        <div class="status-icons">
+            LTE &nbsp; <span id="fake-battery">85%</span>
+        </div>
+    </div>
+
+    <div class="header">
+        <div class="month-title">August</div>
+        <div class="add-btn" id="add-event-btn">+</div>
+    </div>
+
+    <div class="weekdays">
+        <div>S</div><div>M</div><div>T</div><div>W</div><div>T</div><div>F</div><div>S</div>
+    </div>
+    
+    <div class="days-grid" id="calendar-grid">
+        <div class="day" data-date="2026-08-16">16</div>
+        <div class="day" data-date="2026-08-17">17</div>
+        <div class="day selected" data-date="2026-08-18">18</div>
+        <div class="day" data-date="2026-08-19">19</div>
+        <div class="day" data-date="2026-08-20">20</div>
+    </div>
+
+    <div id="secret-menu">
+        <h2 style="color:var(--ios-red); margin-bottom: 30px; font-weight: 600;">Admin Panel</h2>
+        <div class="secret-btn" id="theme-btn" onclick="toggleTheme()">Switch to Light Mode</div>
+        <div class="secret-btn" onclick="triggerAutoPopulate()">Auto-Populate Events</div>
+        <div class="secret-btn" onclick="closeSecretMenu()" style="margin-top: 40px; border-color: var(--ios-red); color: var(--ios-red);">Close Menu</div>
+    </div>
+
+    <script>
+        // --- 1. THE 3-SECOND HOLD LOGIC FOR SECRET MENU ---
+        const addBtn = document.getElementById('add-event-btn');
+        const secretMenu = document.getElementById('secret-menu');
+        let pressTimer;
+
+        // Block native iOS context menus entirely
+        addBtn.addEventListener('contextmenu', e => e.preventDefault());
+
+        addBtn.addEventListener('pointerdown', (e) => {
+            pressTimer = setTimeout(() => {
+                secretMenu.style.display = 'flex';
+                // Subtle haptic vibration if supported by device
+                if (navigator.vibrate) navigator.vibrate(50);
+            }, 3000); // 3000ms = 3 seconds exact
+        });
+
+        // Cancel timer if finger moves or lifts early
+        const cancelTimer = () => clearTimeout(pressTimer);
+        addBtn.addEventListener('pointerup', cancelTimer);
+        addBtn.addEventListener('pointerleave', cancelTimer);
+        addBtn.addEventListener('pointercancel', cancelTimer);
+
+        function closeSecretMenu() {
+            secretMenu.style.display = 'none';
+        }
+
+        // --- 2. DARK/LIGHT MODE TOGGLE ---
+        function toggleTheme() {
+            const body = document.body;
+            const themeBtn = document.getElementById('theme-btn');
+            
+            if (body.getAttribute('data-theme') === 'light') {
+                body.removeAttribute('data-theme'); // Back to Dark
+                themeBtn.innerText = "Switch to Light Mode";
+            } else {
+                body.setAttribute('data-theme', 'light'); // Switch to Light
+                themeBtn.innerText = "Switch to Dark Mode";
+            }
+        }
+
+        // --- 3. ZERO-MATH BATTERY PEEK LOGIC ---
+        const daysGrid = document.getElementById('calendar-grid');
+        const fakeBattery = document.getElementById('fake-battery');
+
+        daysGrid.addEventListener('click', (e) => {
+            if(e.target.classList.contains('day')) {
+                // UI Update: Move the red selection circle
+                document.querySelectorAll('.day').forEach(d => d.classList.remove('selected'));
+                e.target.classList.add('selected');
+
+                // Magic Logic: Calculate the day of the week
+                const dateString = e.target.getAttribute('data-date');
+                if(!dateString) return;
+                
+                const selectedDate = new Date(dateString);
+                // JS getDay(): 0=Sun, 1=Mon...6=Sat
+                // We convert to: 1=Mon, 2=Tue, 3=Wed, 4=Thu, 5=Fri, 6=Sat, 7=Sun for easier peeking
+                let jsDay = selectedDate.getDay();
+                let magicDayNumber = jsDay === 0 ? 7 : jsDay; 
+
+                // Inject into battery (e.g., Tuesday = Day 2 = 82%)
+                fakeBattery.innerText = `8${magicDayNumber}%`; 
+            }
+        });
+
+        // --- 4. AUTO-POPULATE STUB ---
+        function triggerAutoPopulate() {
+            alert("Bassem: Insert logic here to loop through the past 3 years and inject mundane JSON events into the DOM.");
+            closeSecretMenu();
+        }
+
+        // --- 5. FUTURE MECHANICS STUBS FOR BASSEM ---
+        // Bassem: Insert Inertia Scroll Force Listener here
+        // Bassem: Insert Face-Down Accelerometer (DeviceOrientationEvent) Listener here
+    </script>
+</body>
+</html>
